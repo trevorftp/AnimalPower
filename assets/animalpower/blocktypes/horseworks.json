@@ -1,0 +1,50 @@
+{
+	code: "horseworks",
+	class: "BlockHorseworks",
+	entityClass: "Generic",
+	entityBehaviors: [
+		{ name: "Horseworks" }
+	],
+	behaviors: [{ name: "HorizontalOrientable" }, { name: "RopeTieable" }],
+	variantgroups: [
+		{ code: "side", loadFromProperties: "abstract/horizontalorientation" }
+	],
+	creativeinventory: { "general": ["*-north"], "mechanics": ["*-north"] },
+	attributes: {
+		ropeAnchorRadius: 0.44,
+		ropeAnchorHeight: 0.47
+	},
+	shapebytype: {
+		"*-north": { base: "block/wood/mechanics/horseworks", rotateY: 90, selectiveElements: ["BASE/*"] },
+		"*-east": { base: "block/wood/mechanics/horseworks", rotateY: 0, selectiveElements: ["BASE/*"] },
+		"*-south": { base: "block/wood/mechanics/horseworks", rotateY: 270, selectiveElements: ["BASE/*"] },
+		"*-west": { base: "block/wood/mechanics/horseworks", rotateY: 180, selectiveElements: ["BASE/*"] }
+	},
+	blockmaterial: "Wood",
+	textures: {
+		wood: { base: "game:block/wood/planks/generic" }
+	},
+	sidesolid: {
+		all: false
+	},
+	sideopaque: {
+		all: false
+	},
+	combustibleProps: {
+		burnTemperature: 600,
+		burnDuration: 20
+	},
+	rainPermeable: true,
+	drops: [
+		{ type: "block", code: "horseworks-north" }
+	],
+	resistance: 4.5,
+	lightAbsorption: 0,
+	maxStackSize: 1,
+	sounds: {
+		"hit": "game:block/planks",
+		"break": "game:block/planks",
+		"place": "game:block/planks",
+		"walk": "game:walk/wood"
+	}
+}

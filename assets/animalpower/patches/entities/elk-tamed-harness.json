@@ -1,0 +1,20 @@
+[
+	{
+		"op": "addmerge",
+		"file": "game:entities/animal/mammal/hooved/elk-tamed.json",
+		"path": "/server/behaviors",
+		"value": [ { "code": "harnessable" } ]
+	},
+	{
+		"op": "addmerge",
+		"file": "game:entities/animal/mammal/hooved/elk-tamed.json",
+		"path": "/client/behaviors",
+		"value": [ { "code": "harnessable" } ]
+	},
+	{
+		"op": "addmerge",
+		"file": "game:entities/animal/mammal/hooved/elk-tamed.json",
+		"path": "/behaviorConfigs/taskai/aitasks",
+		"value": [ { "code": "harnesscircle", "priority": 5.0 } ]
+	}
+]
