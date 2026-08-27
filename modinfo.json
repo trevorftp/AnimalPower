@@ -2,7 +2,7 @@
 	"type": "Code",
 	"name": "Animal Power",
 	"modid": "animalpower",
-	"version": "0.1.7",
+	"version": "0.1.8",
 	"networkVersion": "1",
 	"description": "Harness the power of those quadrupeds! Horsepower.. No. Elkpower!",
 	"authors": ["imtsubaki"],

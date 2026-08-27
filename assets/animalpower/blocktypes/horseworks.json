@@ -11,8 +11,8 @@
 	],
 	creativeinventory: { "general": ["*-north"], "mechanics": ["*-north"] },
 	attributes: {
-		ropeAnchorRadius: 0.44,
-		ropeAnchorHeight: 0.47
+		ropeAnchorRadius: 0.4375,
+		ropeAnchorHeight: 0.46875
 	},
 	shapebytype: {
 		"*-north": { base: "block/wood/mechanics/horseworks", rotateY: 90, selectiveElements: ["BASE/*"] },

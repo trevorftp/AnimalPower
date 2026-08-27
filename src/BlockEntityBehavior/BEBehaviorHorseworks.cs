@@ -18,7 +18,7 @@ namespace AnimalPower.BlockEntityBehavior
 
         public const int WalkRadius = 3;
 
-        public const float WalkDirection = -1f;
+        public const float WalkDirection = 1f;
 
         // Animals can be roped from a fair way off so look well past the walking circle in that case.
         private const float adoptRadius = WalkRadius * 2 + 4;
@@ -85,8 +85,10 @@ namespace AnimalPower.BlockEntityBehavior
             base.Initialize(api, properties);
 
             SetOrientations();
-            ropeAnchorRadius = Block.Attributes?["ropeAnchorRadius"].AsFloat(0.44f) ?? 0.44f;
-            ropeAnchorHeight = Block.Attributes?["ropeAnchorHeight"].AsFloat(0.47f) ?? 0.47f;
+            ropeAnchorRadius = Block.Attributes?["ropeAnchorRadius"].AsFloat(0.4375f) ?? 0.4375f;
+            ropeAnchorHeight = Block.Attributes?["ropeAnchorHeight"].AsFloat(0.46875f) ?? 0.46875f;
+
+            Blockentity.RegisterGameTickListener(updateRopeAnchors, 20);
 
             if (api.Side == EnumAppSide.Server)
             {
@@ -166,13 +168,18 @@ namespace AnimalPower.BlockEntityBehavior
             if (Api.Side != EnumAppSide.Server || ActiveCount == SlotCount) return false;
 
             var harness = candidate.GetBehavior<EntityBehaviorHarnessable>();
-            if (harness == null || harness.IsHitched || getRopedEntity(sys)?.EntityId != candidate.EntityId) return false;
+            ClothPoint? blockEnd = getBlockEnd(sys);
+            ClothPoint? entityEnd = getEntityEnd(sys, candidate.EntityId);
+            if (harness == null || harness.IsHitched || blockEnd == null || entityEnd == null) return false;
 
             Vec3d centerPos = Position.ToVec3d().Add(0.5, 0.5, 0.5);
             int freeSlot = getNearestFreeSlot(candidate, centerPos);
             if (freeSlot < 0) return false;
 
             sys.CanRip = false;
+            repairRopeRegistration(candidate, sys, entityEnd);
+            entityEnd.PinTo(candidate, new Vec3f(0f, 0f, 0f));
+            blockEnd.PinTo(Position, getRodEndOffset(freeSlot, AngleRad * AxisSign[1]));
             occupantEntityId[freeSlot] = candidate.EntityId;
             clothId[freeSlot] = sys.ClothId;
             previousPolarAngle[freeSlot] = getPolarAngle(candidate, centerPos.X, centerPos.Z);
@@ -208,10 +215,10 @@ namespace AnimalPower.BlockEntityBehavior
             cm.UnregisterCloth(sys.ClothId);
         }
 
-        private Vec3f getRodEndOffset(int slot)
+        private Vec3f getRodEndOffset(int slot, float rotation)
         {
             BlockFacing facing = GetSlotFacing(slot);
-            float angle = (float)Math.Atan2(facing.Normali.X, facing.Normali.Z) + WalkPhase;
+            float angle = (float)Math.Atan2(facing.Normali.X, facing.Normali.Z) + rotation;
             return new Vec3f(0.5f + ropeAnchorRadius * GameMath.Sin(angle), ropeAnchorHeight, 0.5f + ropeAnchorRadius * GameMath.Cos(angle));
         }
 
@@ -229,6 +236,46 @@ namespace AnimalPower.BlockEntityBehavior
             return null;
         }
 
+        private static ClothPoint? getEntityEnd(ClothSystem sys, long entityId)
+        {
+            if (sys.FirstPoint.PinnedToEntity?.EntityId == entityId) return sys.FirstPoint;
+            if (sys.LastPoint.PinnedToEntity?.EntityId == entityId) return sys.LastPoint;
+            return null;
+        }
+
+        private void repairRopeRegistration(Entity candidate, ClothSystem sys, ClothPoint entityEnd)
+        {
+            var ropeTieable = candidate.GetBehavior<EntityBehaviorRopeTieable>();
+            if (ropeTieable == null) return;
+
+            ClothManager cm = Api.ModLoader.GetModSystem<ClothManager>();
+            IntArrayAttribute? clothIds = ropeTieable.ClothIds;
+            bool registered = false;
+            if (clothIds != null)
+            {
+                foreach (int registeredId in clothIds.value)
+                {
+                    if (registeredId == sys.ClothId)
+                    {
+                        registered = true;
+                        continue;
+                    }
+
+                    if (cm.GetClothSystem(registeredId) == null) clothIds.RemoveInt(registeredId);
+                }
+            }
+
+            if (!registered) ropeTieable.Attach(sys, entityEnd);
+        }
+
+        private static void correctEntityAnchor(Entity candidate, ClothPoint entityEnd)
+        {
+            Vec3f offset = entityEnd.pinnedToOffset;
+            if (offset.X == 0f && offset.Y == 0f && offset.Z == 0f) return;
+
+            entityEnd.PinTo(candidate, new Vec3f(0f, 0f, 0f));
+        }
+
         private void syncRopes(float dt)
         {
             ClothManager cm = Api.ModLoader.GetModSystem<ClothManager>();
@@ -240,9 +287,11 @@ namespace AnimalPower.BlockEntityBehavior
 
                 Entity? occupant = Api.World.GetEntityById(occupantEntityId[i]);
                 ClothSystem? sys = clothId[i] == 0 ? null : cm.GetClothSystem(clothId[i]);
+                ClothPoint? entityEnd = sys == null ? null : getEntityEnd(sys, occupantEntityId[i]);
                 if (occupant == null
                     || !occupant.Alive
                     || sys == null
+                    || entityEnd == null
                     || getRopedEntity(sys)?.EntityId != occupantEntityId[i]
                     || occupant.Pos.XYZ.DistanceTo(centerPos) > escapeRadius)
                 {
@@ -252,6 +301,8 @@ namespace AnimalPower.BlockEntityBehavior
                 else
                 {
                     sys.CanRip = false;
+                    repairRopeRegistration(occupant, sys, entityEnd);
+                    correctEntityAnchor(occupant, entityEnd);
                 }
             }
 
@@ -307,9 +358,10 @@ namespace AnimalPower.BlockEntityBehavior
         private static float getPolarAngle(Entity entity, double centerX, double centerZ) => (float)Math.Atan2(entity.Pos.X - centerX, entity.Pos.Z - centerZ);
 
         // Rope anchor point's need to move with the model.
-        private void updateRopeAnchors()
+        private void updateRopeAnchors(float dt)
         {
             ClothManager? cm = null;
+            float rotation = AngleRad * AxisSign[1];
 
             for (int i = 0; i < SlotCount; i++)
             {
@@ -319,7 +371,8 @@ namespace AnimalPower.BlockEntityBehavior
                 ClothSystem? sys = cm.GetClothSystem(clothId[i]);
                 if (sys == null) continue;
 
-                getBlockEnd(sys)?.PinTo(Position, getRodEndOffset(i));
+                sys.CanRip = false;
+                getBlockEnd(sys)?.PinTo(Position, getRodEndOffset(i, rotation));
             }
         }
 
@@ -369,7 +422,6 @@ namespace AnimalPower.BlockEntityBehavior
             {
                 WalkPhase = GameMath.Mod(WalkPhase + phaseDelta / sampleCount, GameMath.TWOPI);
             }
-            updateRopeAnchors();
         }
 
         public override void OnBlockRemoved()
